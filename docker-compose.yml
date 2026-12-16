@@ -1,0 +1,136 @@
+services:
+  rabbitmq:
+    image: rabbitmq:management
+    container_name: rabbitmq-broker
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: habibi
+      RABBITMQ_DEFAULT_PASS: "12345678"
+    networks:
+      - microservices-net
+
+  eureka:
+    build: ./eureka
+    image: eureka-service:1.0
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+
+  auth:
+    build: ./auth
+    image: auth-service:1.0
+    container_name: auth-service
+    ports:
+      - "8084:8084"
+    depends_on:
+      - eureka
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    networks:
+      - microservices-net
+
+  pelanggan:
+    build: ./pelanggan
+    image: pelanggan-service:1.0
+    container_name: pelanggan-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - eureka
+      - rabbitmq
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+    networks:
+      - microservices-net
+
+  product:
+    build: ./product
+    image: produk-service:1.0
+    container_name: produk-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - eureka
+      - rabbitmq
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+    networks:
+      - microservices-net
+
+  order:
+    build: ./order
+    image: order-service:1.0
+    container_name: order-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - eureka
+      - rabbitmq
+      - pelanggan
+      - product
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SERVICE_PELANGGAN_URL: http://pelanggan:8081
+      SERVICE_PRODUCT_URL: http://product:8082
+    networks:
+      - microservices-net
+
+  api-gateway:
+    build: ./api-gateway
+    image: api-gateway-service:1.0
+    container_name: api-gateway
+    ports:
+      - "9001:9001"
+    depends_on:
+      - eureka
+      - auth
+      - pelanggan
+      - product
+      - order
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    networks:
+      - microservices-net
+
+  producer:
+    build: ./producer
+    image: producer-service:1.0
+    container_name: producer-service
+    ports:
+      - "8085:8085"
+    depends_on:
+      - rabbitmq
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    networks:
+      - microservices-net
+
+  consumer:
+    build: ./consumer
+    image: consumer-service:1.0
+    container_name: consumer-service
+    ports:
+      - "8086:8086"
+    depends_on:
+      - rabbitmq
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    networks:
+      - microservices-net
+
+networks:
+  microservices-net:
+    driver: bridge
+
